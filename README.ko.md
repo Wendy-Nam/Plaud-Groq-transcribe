@@ -32,8 +32,8 @@ transcripts/<날짜>_<제목>_<id>.md  → (선택) LLM 요약 삽입 → (선�
 ## 설치
 
 ```bash
-git clone https://github.com/wendy-nam/plaud-groq-transcribe.git
-cd plaud-groq-transcribe
+git clone https://github.com/Wendy-Nam/Plaud-Groq-transcribe.git
+cd Plaud-Groq-transcribe
 cp .env.example .env    # GROQ_API_KEY 입력
 ```
 
@@ -78,7 +78,7 @@ python3 plaud_sync.py               # 신규 전체 처리
 크론 예시 (15분마다, 출력이 있을 때만 메일/알림):
 
 ```cron
-*/15 * * * * cd /path/to/plaud-groq-transcribe && /usr/bin/python3 plaud_sync.py
+*/15 * * * * cd /path/to/Plaud-Groq-transcribe && /usr/bin/python3 plaud_sync.py
 ```
 
 신규 건이 없으면 아무것도 출력하지 않고, 처리하면 한 줄 요약, 실패하면 `⚠️`로 시작하는 메시지를 출력합니다. 중복 실행은 락 파일로 막습니다.

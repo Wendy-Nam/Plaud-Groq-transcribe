@@ -32,8 +32,8 @@ transcripts/<date>_<title>_<id>.md → (optional) LLM summary → (optional) web
 ## Install
 
 ```bash
-git clone https://github.com/wendy-nam/plaud-groq-transcribe.git
-cd plaud-groq-transcribe
+git clone https://github.com/Wendy-Nam/Plaud-Groq-transcribe.git
+cd Plaud-Groq-transcribe
 cp .env.example .env    # fill in GROQ_API_KEY
 ```
 
@@ -73,7 +73,7 @@ python3 plaud_sync.py               # process everything new
 Cron example (every 15 min; cron mails/forwards output only when there is any):
 
 ```cron
-*/15 * * * * cd /path/to/plaud-groq-transcribe && /usr/bin/python3 plaud_sync.py
+*/15 * * * * cd /path/to/Plaud-Groq-transcribe && /usr/bin/python3 plaud_sync.py
 ```
 
 Prints nothing when there is nothing new, a one-line summary per run otherwise, and a `⚠️` line on failures. A lock file prevents overlapping runs.
