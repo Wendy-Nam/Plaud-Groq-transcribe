@@ -46,6 +46,7 @@ python3 groq_transcribe.py meeting.mp3
 python3 groq_transcribe.py a.mp3 b.m4a --out-dir ./out          # 여러 파일
 python3 groq_transcribe.py lecture.mp3 -o lecture.txt \
     --model whisper-large-v3 --lang en                         # 정확도 우선 · 영어
+python3 groq_transcribe.py lecture.mp3 ./out/lecture.txt whisper-large-v3   # 구버전 문법도 그대로 동작
 ```
 
 출력 폴더는 자동 생성됩니다. 이미 전사본이 있으면 건너뛰며(`--force`로 재전사), 실패가 있으면 종료 코드 1을 돌려줍니다.
