@@ -46,7 +46,6 @@ python3 groq_transcribe.py meeting.mp3
 python3 groq_transcribe.py a.mp3 b.m4a --out-dir ./out          # multiple files
 python3 groq_transcribe.py lecture.mp3 -o lecture.txt \
     --model whisper-large-v3 --lang en                         # accuracy-first, English
-python3 groq_transcribe.py lecture.mp3 ./out/lecture.txt whisper-large-v3   # legacy syntax still works
 ```
 
 The output folder is created automatically. Existing transcripts are skipped (use `--force` to redo), and the exit code is 1 if any file failed.

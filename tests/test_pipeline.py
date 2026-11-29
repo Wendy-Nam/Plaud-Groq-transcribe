@@ -120,20 +120,6 @@ class GroqTests(unittest.TestCase):
                 self.assertEqual(read(outp), "텍스트")
                 self.assertEqual(gt.main([os.path.join(d, "missing.mp3")]), 1)
 
-    def test_legacy_cli_and_api(self):
-        self.assertEqual(gt._legacy_argv(["a.mp3", "out/a.txt", "whisper-large-v3"]),
-                         ["a.mp3", "-o", "out/a.txt", "--force", "--model", "whisper-large-v3"])
-        self.assertEqual(gt._legacy_argv(["a.mp3", "b.mp3"]), ["a.mp3", "b.mp3"])
-        with tempfile.TemporaryDirectory() as d:
-            outp = os.path.join(d, "x", "a.txt")
-            with mock.patch.object(gt, "transcribe_file", return_value="t"), \
-                    mock.patch("builtins.print"):
-                self.assertEqual(gt.transcribe("a.mp3", outp), "t")
-                self.assertEqual(read(outp), "t")
-            with mock.patch.object(gt, "transcribe_file", side_effect=RuntimeError("x")), \
-                    mock.patch("builtins.print"):
-                self.assertIsNone(gt.transcribe("a.mp3", outp))
-
 
 class PlaudTests(unittest.TestCase):
     def test_audio_ext(self):
