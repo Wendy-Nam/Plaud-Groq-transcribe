@@ -9,7 +9,6 @@ Usage:
     python3 groq_transcribe.py meeting.mp3
     python3 groq_transcribe.py a.mp3 b.m4a --out-dir ./out
     python3 groq_transcribe.py lecture.mp3 -o lecture.txt --model whisper-large-v3 --lang en
-    python3 groq_transcribe.py lecture.mp3 ./out/lecture.txt whisper-large-v3   # 구버전 문법도 지원
 
 GROQ_API_KEY는 환경변수 또는 ./.env 파일에서 읽습니다.
 plaud_sync.py가 이 모듈을 그대로 import해 씁니다.
@@ -162,35 +161,7 @@ def transcribe_file(path, key=None, model=None, language=None, log=print):
     return "\n\n".join(t.strip() for t in texts if t and t.strip())
 
 
-def transcribe(audio_path, out_path=None, model=DEFAULT_MODEL, language=DEFAULT_LANG):
-    """구버전 호환 API: 파일을 전사해 out_path(기본 transcripts/<이름>.txt)에 저장하고 텍스트 반환.
-    실패하면 None (구버전과 동일)."""
-    if out_path is None:
-        out_path = os.path.join("transcripts", os.path.splitext(os.path.basename(audio_path))[0] + ".txt")
-    try:
-        text = transcribe_file(audio_path, model=model, language=language)
-    except Exception as e:  # noqa: BLE001
-        print(f"실패: {e}")
-        return None
-    os.makedirs(os.path.dirname(out_path) or ".", exist_ok=True)
-    with open(out_path, "w", encoding="utf-8") as f:
-        f.write(text)
-    print(f"전사 성공: {len(text):,}자\n저장: {out_path}")
-    return text
-
-
-def _legacy_argv(argv):
-    """구버전 문법 `<audio> [out.txt] [model]`을 새 옵션으로 변환."""
-    if 2 <= len(argv) <= 3 and not any(a.startswith("-") for a in argv) and argv[1].endswith(".txt"):
-        new = [argv[0], "-o", argv[1], "--force"]
-        if len(argv) == 3:
-            new += ["--model", argv[2]]
-        return new
-    return argv
-
-
 def main(argv=None):
-    argv = _legacy_argv(list(sys.argv[1:] if argv is None else argv))
     ap = argparse.ArgumentParser(description="Groq Whisper로 오디오 파일 전사")
     ap.add_argument("audio", nargs="+", help="오디오 파일 경로 (mp3, m4a, wav, ogg …)")
     ap.add_argument("-o", "--output", help="출력 파일 경로 (입력이 1개일 때만)")
