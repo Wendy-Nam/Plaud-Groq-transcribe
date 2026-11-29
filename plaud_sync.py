@@ -34,18 +34,14 @@ from datetime import datetime, timezone, timedelta
 KST = timezone(timedelta(hours=9))
 
 HOME = os.path.expanduser("~")
-TOKEN_PATH = os.environ.get("PLAUD_TOKEN_PATH", "/opt/data/home/.plaud/tokens-mcp.json")
-if not os.path.exists(TOKEN_PATH):
-    fallback_token = os.path.join(HOME, ".plaud", "tokens-mcp.json")
-    if os.path.exists(fallback_token):
-        TOKEN_PATH = fallback_token
+TOKEN_PATH = os.environ.get("PLAUD_TOKEN_PATH", os.path.join(HOME, ".plaud", "tokens-mcp.json"))
 
-STATE_DIR = os.environ.get("PLAUD_STATE_DIR", "/opt/data/data/state")
+STATE_DIR = os.environ.get("PLAUD_STATE_DIR", os.path.join(HOME, ".plaud", "state"))
 STATE_PATH = os.path.join(STATE_DIR, "plaud-seen.json")
 LOCK_PATH = os.path.join(STATE_DIR, "plaud-sync.lock")
 LOG_PATH = os.path.join(STATE_DIR, "plaud-sync.log")
-INBOX_DIR = os.environ.get("PLAUD_OUTPUT_DIR", "/opt/data/vaults/work-wiki/02_work/plaud-inbox")
-AUDIO_DIR = os.environ.get("PLAUD_AUDIO_DIR", "/opt/data/vaults/work-wiki/04_assets/plaud-audio")
+INBOX_DIR = os.environ.get("PLAUD_OUTPUT_DIR", os.path.join(os.getcwd(), "transcripts"))
+AUDIO_DIR = os.environ.get("PLAUD_AUDIO_DIR", os.path.join(os.getcwd(), "data", "audio"))
 
 API_BASE = "https://platform.plaud.ai/developer/api/open/third-party"
 TOKEN_URL = "https://platform.plaud.ai/developer/api/oauth/third-party/access-token"
@@ -78,11 +74,7 @@ def out(msg):
 # 2026-11-28: 결과를 Discord에 바로 던지는 대신 Event Inbox로 보낸다 → '이벤트 선톡'이 판단해 말을 건다.
 # 인박스 POST가 실패한 건만 기존 한 줄 요약으로 폴백(stdout → 크론 직접 배달).
 INBOX_URL = os.environ.get("PLAUD_INBOX_URL", "http://127.0.0.1:8644/webhooks/inbox")
-INBOX_SUBS = os.environ.get("PLAUD_INBOX_SUBS", "/opt/data/webhook_subscriptions.json")
-if not os.path.exists(INBOX_SUBS):
-    fallback_subs = os.path.join(HOME, ".hermes", "webhook_subscriptions.json")
-    if os.path.exists(fallback_subs):
-        INBOX_SUBS = fallback_subs
+INBOX_SUBS = os.environ.get("PLAUD_INBOX_SUBS", os.path.join(HOME, ".hermes", "webhook_subscriptions.json"))
 EXCERPT_CHARS = 1200
 
 
@@ -99,11 +91,7 @@ def omni_key():
     key = os.environ.get("OMNIROUTE_API_KEY") or os.environ.get("OPENAI_API_KEY")
     if key:
         return key.strip()
-    env_file = os.environ.get("ENV_FILE", "/opt/data/.env")
-    if not os.path.exists(env_file):
-        fallback_env = ".env"
-        if os.path.exists(fallback_env):
-            env_file = fallback_env
+    env_file = os.environ.get("ENV_FILE", ".env")
     if os.path.exists(env_file):
         try:
             with open(env_file, encoding="utf-8") as f:
@@ -320,11 +308,7 @@ def groq_key():
     key = os.environ.get("GROQ_API_KEY")
     if key:
         return key.strip()
-    env_file = os.environ.get("ENV_FILE", "/opt/data/.env")
-    if not os.path.exists(env_file):
-        fallback_env = ".env"
-        if os.path.exists(fallback_env):
-            env_file = fallback_env
+    env_file = os.environ.get("ENV_FILE", ".env")
     if os.path.exists(env_file):
         try:
             with open(env_file, encoding="utf-8") as f:
