@@ -36,6 +36,44 @@ Output is saved to `transcripts/<basename>.txt`.
 
 ## Pipeline
 
+This repository now includes a production-ready sync pipeline (`plaud_sync.py`) that automates the entire workflow from Plaud to transcribed Markdown notes.
+
+### Sync Pipeline Features
+- **Automated token refresh**: Handles Plaud OAuth tokens automatically
+- **Presigned URL handling**: Solves the 1,700+ character URL issue by saving to file and verifying integrity
+- **File splitting**: Splits recordings >25MB into 15-minute chunks for Groq processing
+- **Groq Whisper integration**: Uses `whisper-large-v3-turbo` (free tier) with Cloudflare bypass headers
+- **Markdown generation**: Creates structured transcripts with summaries, action items, and sales call analysis
+- **Event delivery**: Pushes results to your inbox via webhook (or falls back to stdout)
+- **State management**: Tracks processed recordings to avoid duplicates
+
+### Quick Sync Usage
+```bash
+# Clone this repo next to your Plaud client config
+export PLAUD_TOKEN_PATH=$HOME/.plaud/tokens-mcp.json
+export GROQ_API_KEY=gsk_...
+export PLAUD_LANG=ko
+
+# Run once (dev mode - see logs)
+python3 plaud_sync.py --check
+
+# Real sync (process all new recordings)
+python3 plaud_sync.py
+```
+```bash
+# Clone this repo next to your Plaud client config
+export PLAUD_TOKEN_PATH=$HOME/.plaud/tokens-mcp.json
+export GROQ_API_KEY=gsk_...
+export PLAUD_LANG=ko
+
+# Run once (dev mode - see logs)
+python3 plaud_sync.py --check
+
+# Real sync (process all new recordings)
+python3 plaud_sync.py
+```
+
+
 ```
 Plaud (list_files) → presigned_url → download MP3
         ↓

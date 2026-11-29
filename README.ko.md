@@ -30,7 +30,32 @@ Groq Whisper (large-v3)  ← presigned URL 오염 주의
 
 ---
 
-## 설치
+## 동기화 파이프라인 (새 기능)
+
+이 저장소에 이제 Plaud API와 Groq를 연동하는 자동 동기화 파이프라인(`plaud_sync.py`)이 포함됩니다. 로컬에서 실행하면 Plaud의 신규 녹음을 자동으로 찾아 Groq로 전사하고 마크다운 노트로 저장합니다.
+
+### 파이프라인 특징
+- **자동 토큰 갱신**: Plaud OAuth 토큰을 만료 임박 시 자동 갱신
+- **presigned URL 처리**: 1,700자 이상 URL을 파일로 저장하고 검증 후 다운로드
+- **파일 분할**: 24MB 초과 오디오를 15분 단위로 분할하여 Groq 처리
+- **Groq Whisper 통합**: `whisper-large-v3-turbo`(무료 티어) 사용, Cloudflare UA 우회
+- **마크다운 생성**: 요약, 결정, 할 일 포함한 구조화 노트 생성
+- **이벤트 전송**: 결과를 인박스로 전송하거나 stdout으로 폴백
+- **상태 관리**: 이미 처리한 녹음은 건너뜀
+
+### 동기화 사용법
+```bash
+# 저장소를 Plaud 클라이언트 설정 옆 폴더에 클론
+export PLAUD_TOKEN_PATH=$HOME/.plaud/tokens-mcp.json
+export GROQ_API_KEY=gsk_...
+export PLAUD_LANG=ko
+
+# 확인용 실행 (다운로드·전사 없음)
+python3 plaud_sync.py --check
+
+# 실제 동기화 (신규 녹음 모두 처리)
+python3 plaud_sync.py
+```
 
 ```bash
 # Groq API 키 (무료 티어 발급: console.groq.com)
