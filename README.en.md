@@ -1,112 +1,103 @@
 # Plaud-Groq-Transcribe
 
-**Automatically transcribe Plaud voice recordings using Groq Whisper.** Turn meetings, coaching sessions, and interviews into text — free, Korean-friendly, and production-tested.
+**Automatically transcribe Plaud recordings with Groq Whisper.** Turns meetings, coaching sessions, interviews and sales calls into text / Markdown notes. Korean by default.
 
-> This repository is the **generalized (de-personalized) version**. Personal data (emails, accounts, internal paths) has been removed.
+> This is the generalized version; personal data (emails, accounts, internal paths) has been removed.
 
----
+## Features
 
-## Why use this
+- **Free** — Groq free tier (`whisper-large-v3-turbo` / `whisper-large-v3`)
+- **Korean by default** — pins `language=ko` for accuracy (`--lang auto` to auto-detect)
+- **No dependencies** — Python 3.9+ standard library only; `ffmpeg` is needed only to split files over 24MB
+- **Production pitfalls handled** — Cloudflare UA block, intermittent `file is empty`, 429/5xx retries, detection of presigned-URL error responses, automatic splitting for the 25MB limit
+- **Auto sync** — detect new Plaud recordings → transcribe → Markdown note, with optional LLM summary and webhook
 
-- **Free** — Runs on Groq's free tier (`whisper-large-v3`). No OpenAI or per-audio cost.
-- **Korean-accurate** — Sets `language="ko"` for accurate transcription of Korean meetings, coaching, and interviews.
-- **Simple** — Pure Python standard library (no `requests` needed). One-line setup.
-- **Battle-tested workarounds included** — handles presigned-URL poisoning, Cloudflare blocking, and file-size limits that most tutorials skip.
-- **Extensible** — auto-splits >25MB audio and can upload results to Google Drive.
+## Layout
 
-In short: **a "record → text, instantly" meeting/coaching/interview log tool.**
-
----
-
-## Pipeline
+| File | Role |
+|---|---|
+| `groq_transcribe.py` | Local audio → text CLI; also the shared Groq client imported by `plaud_sync.py` |
+| `plaud_sync.py` | Fetch new Plaud recordings → transcribe → save notes (cron-friendly) |
+| `.env.example` | Configuration template |
+| `tests/` | Offline unit tests (`python3 -m unittest`) |
 
 ```
-Plaud (list_files) → presigned_url → download MP3
+Plaud API (files) → presigned URL → download + validate audio
+        ↓  (>24MB: ffmpeg split into 15-min chunks)
+Groq Whisper  ← browser UA · retries
         ↓
-Groq Whisper (large-v3)  ← watch for presigned URL poisoning
-        ↓
-Transcript text (.txt) → (optional) Google Drive
+transcripts/<date>_<title>_<id>.md → (optional) LLM summary → (optional) webhook / stdout summary
 ```
-
----
 
 ## Install
 
 ```bash
-# Groq API key (free tier: console.groq.com)
-export GROQ_API_KEY="gsk_..."
+git clone https://github.com/wendy-nam/plaud-groq-transcribe.git
+cd plaud-groq-transcribe
+cp .env.example .env    # fill in GROQ_API_KEY
 ```
 
-Works with the Python standard library — no extra package install required (`requests` is optional).
+## 1) Transcribe files: `groq_transcribe.py`
 
----
-
-## Usage & examples
-
-### Prepare
-```bash
-mkdir -p transcripts    # transcript folder (required — raises ENOENT if missing)
-```
-
-### Transcribe one file (default = fast model)
 ```bash
 python3 groq_transcribe.py meeting.mp3
-# → transcripts/meeting.txt  (finishes in ~1–2 min)
+# → transcripts/meeting.txt
+
+python3 groq_transcribe.py a.mp3 b.m4a --out-dir ./out          # multiple files
+python3 groq_transcribe.py lecture.mp3 -o lecture.txt \
+    --model whisper-large-v3 --lang en                         # accuracy-first, English
 ```
 
-### Accuracy-first + custom output path
+The output folder is created automatically. Existing transcripts are skipped (use `--force` to redo), and the exit code is 1 if any file failed.
+
+## 2) Auto sync: `plaud_sync.py`
+
+Requires a Plaud OAuth token file (default `~/.plaud/tokens-mcp.json` with `access_token`, `refresh_token`, `expires_at` in ms). It is refreshed automatically within an hour of expiry.
+
 ```bash
-python3 groq_transcribe.py lecture.mp3 ./out/lecture.txt whisper-large-v3
+python3 plaud_sync.py --check       # list recent recordings and which are new
+python3 plaud_sync.py --mark-seen   # first run: skip your back catalogue
+python3 plaud_sync.py --limit 1     # try a single recording
+python3 plaud_sync.py               # process everything new
 ```
 
-### Example run (real input/output)
+| Flag | Meaning |
+|---|---|
+| `--check` / `--dry-run` | Inspect without changes |
+| `--mark-seen` | Mark current list as done without transcribing |
+| `--retry-all` | Ignore state and re-transcribe |
+| `--limit N` | Process at most N this run |
+| `--no-summary` | Skip LLM summary |
+| `--model M` | Groq model |
 
-Input: `/audio/coaching1.mp3` (4.6MB / 14 min)
+Cron example (every 15 min; cron mails/forwards output only when there is any):
+
+```cron
+*/15 * * * * cd /path/to/plaud-groq-transcribe && /usr/bin/python3 plaud_sync.py
+```
+
+Prints nothing when there is nothing new, a one-line summary per run otherwise, and a `⚠️` line on failures. A lock file prevents overlapping runs.
+
+### Optional
+
+- **LLM summary** — set `LLM_BASE_URL` (OpenAI-compatible) to append summary, decisions and to-dos to each note. Sales calls get a dedicated layout (customer, pain points, pitch, objections, next actions, self-review).
+- **Webhook** — set `PLAUD_INBOX_URL` to POST a JSON event per note. With `PLAUD_INBOX_SECRET`, requests carry `X-Webhook-Timestamp` and `X-Webhook-Signature-V2` (HMAC-SHA256 of `ts.body`). Falls back to the stdout summary on failure.
+
+See [`.env.example`](.env.example) for every setting.
+
+## Pitfalls & fixes (production-tested)
+
+1. **Presigned-URL poisoning** — Plaud URLs are 1,700+ chars (mostly `X-Amz-Security-Token`); hand-copying breaks them (HTTP 400/403). Manually: `curl -sL -o out.mp3 "$(cat url.txt)"` and check `head -c3 out.mp3` is `ID3`. `plaud_sync.py` rejects downloads that are actually `<?xml`/`<Error>` responses.
+2. **Groq `file is empty` (intermittent)** — happens even on valid files; retried automatically (20→40→80 s, 3 attempts).
+3. **Groq 403 `error code: 1010`** — Cloudflare blocks the default `urllib` UA; a browser UA is built in.
+4. **25MB upload limit** — files ≥24MB are re-encoded to 16kHz mono 64kbps MP3 and split into 15-minute chunks (re-encoding, not `-c copy`, because Plaud sometimes serves Ogg under a `.mp3` name).
+
+## Tests
 
 ```bash
-python3 groq_transcribe.py /audio/coaching1.mp3
+python3 -m unittest -v
 ```
 
-Console output:
-```
-오디오 크기: 4600000 bytes
-전사 성공: 12,340자
-저장: transcripts/coaching1.txt
-```
+## License / disclaimer
 
-Resulting `transcripts/coaching1.txt` (excerpt):
-
-```
-안녕하세요, 오늘 코칭 세션의 목표는...
-```
-
----
-
-## Pitfalls & solutions (production-tested)
-
-### 1. Presigned-URL poisoning — the most common failure cause
-Plaud presigned URLs are **1,700+ characters** (mostly the `X-Amz-Security-Token`). If you hand-paste the URL into code, even one mistyped character triggers **HTTP 400/403**.
-
-**Fix**:
-1. Save the URL to a file (e.g. `url.txt`).
-2. Download with `curl -sL -o out.mp3 "$(cat url.txt)"`.
-3. Verify with `head -c3 out.mp3` → `ID3` is good; `<?xml`/`<Error>` means corrupted URL.
-
-### 2. Groq `file is empty` (intermittent)
-Caused by Groq session degradation or files >15MB.
-→ Wait 1–2 min and retry; split files >15MB into 10–15 min chunks; max 3 attempts.
-
-### 3. Groq 403 `error code: 1010` = Cloudflare UA block
-The audio-upload endpoint blocks the default `urllib` User-Agent. → Set a browser User-Agent header (bundled in this script).
-
-### 4. 25MB Groq limit
-Plaud codec ≈ 0.23MB/min → ~109 min/file cap.
-→ Split into 20-min chunks with `ffmpeg -c copy -segment_time 1200`.
-
----
-
-## License
-MIT
-
-## Disclaimer
-Built for personal use. Not an official Plaud or Groq product.
+MIT. Built for personal use; not an official Plaud or Groq product.
