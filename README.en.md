@@ -85,6 +85,22 @@ Prints nothing when there is nothing new, a one-line summary per run otherwise, 
 
 See [`.env.example`](.env.example) for every setting.
 
+## 3) Optional Notes Desk integration
+
+Run the commands where an installed Notes Desk pipeline is available, normally inside your Hermes container. Use the Python environment and provider settings for that Notes Desk installation.
+
+```bash
+export NOTES_DESK_APP_DIR=/opt/data/apps/notes-desk
+python3 plaud_sync.py --notes-desk --check
+python3 plaud_sync.py --notes-desk --limit 1
+```
+
+This mode runs Notes Desk's pipeline under the same Python interpreter. Keep your `PLAUD_TOKEN_PATH` and `PLAUD_STATE_DIR` to reuse your account and processing history. The mode passes your `PLAUD_OUTPUT_DIR` and `PLAUD_AUDIO_DIR` to Notes Desk, unless you set `NOTES_DESK_INBOX_DIR` and `NOTES_DESK_AUDIO_DIR` explicitly. Match the paths used by the web app and run a single Plaud scheduler for the account. In your existing cron or Hermes job, add `--notes-desk` to process new recordings.
+
+`--check`, `--dry-run`, `--limit`, `--model`, `--mark-seen` and `--retry-all` are supported. Use the Notes Desk provider settings to generate **상세 노트** (detailed notes), **요약** (brief summary), and **스크립트** (refined transcript). The `--no-summary` flag applies to standalone sync. To bring over Markdown files you already transcribed, follow the [Notes Desk sync-index guide](https://github.com/Wendy-Nam/hermes-notes-desk#optional-plaud-connection).
+
+For files and URLs without a Plaud device, start with the [Notes Desk browser workspace](https://github.com/Wendy-Nam/hermes-notes-desk#run-a-document-workspace-on-your-own-server).
+
 ## Pitfalls & fixes (production-tested)
 
 1. **Presigned-URL poisoning** — Plaud URLs are 1,700+ chars (mostly `X-Amz-Security-Token`); hand-copying breaks them (HTTP 400/403). Manually: `curl -sL -o out.mp3 "$(cat url.txt)"` and check `head -c3 out.mp3` is `ID3`. `plaud_sync.py` rejects downloads that are actually `<?xml`/`<Error>` responses.

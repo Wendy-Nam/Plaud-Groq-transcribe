@@ -26,5 +26,11 @@ python3 plaud_sync.py                                  # new recordings → tran
 
 Tests: `python3 -m unittest -v`
 
+## Notes Desk integration
+
+On an existing Hermes installation, point `NOTES_DESK_APP_DIR` at your Notes Desk application directory and run `python3 plaud_sync.py --notes-desk --check`. The optional flag uses the installed Notes Desk pipeline for new recordings and generates the **상세 노트**, **요약**, and **스크립트** tabs. Follow the guided setup in the [English guide](README.en.md#3-optional-notes-desk-integration) or [한국어 가이드](README.ko.md#3-notes-desk-연동).
+
+For a browser workspace that accepts files and URLs without Plaud, see [Notes Desk installation](https://github.com/Wendy-Nam/hermes-notes-desk#run-a-document-workspace-on-your-own-server).
+
 ## License
 MIT · Not an official Plaud or Groq product.

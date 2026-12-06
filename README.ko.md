@@ -90,6 +90,22 @@ python3 plaud_sync.py               # 신규 전체 처리
 
 전체 설정은 [`.env.example`](.env.example) 참고.
 
+## 3) Notes Desk 연동
+
+Notes Desk 전사 작업이 설치된 환경에서 실행하세요. Hermes를 쓰고 있다면 보통 Hermes 컨테이너 안입니다. Notes Desk에 맞는 Python 환경과 AI 제공자 설정을 사용하세요.
+
+```bash
+export NOTES_DESK_APP_DIR=/opt/data/apps/notes-desk
+python3 plaud_sync.py --notes-desk --check
+python3 plaud_sync.py --notes-desk --limit 1
+```
+
+`--notes-desk`는 같은 Python으로 설치된 Notes Desk 전사 파이프라인을 실행합니다. 기존 `PLAUD_TOKEN_PATH`와 `PLAUD_STATE_DIR`를 사용하면 계정과 처리 기록을 이어갈 수 있습니다. 웹 앱의 경로와 맞추려면 `NOTES_DESK_INBOX_DIR`와 `NOTES_DESK_AUDIO_DIR`를 지정하세요. 각각의 기본값은 기존 `PLAUD_OUTPUT_DIR`와 `PLAUD_AUDIO_DIR`입니다. 계정당 동기화 작업은 하나만 운영하고, 기존 cron이나 Hermes 작업 명령에 `--notes-desk`를 붙이면 새 녹음이 Notes Desk로 들어갑니다.
+
+`--check`, `--dry-run`, `--limit`, `--model`, `--mark-seen`, `--retry-all`을 사용할 수 있습니다. **상세 노트**, **요약**, **스크립트** 생성에는 Notes Desk의 AI 제공자 설정을 사용합니다. `--no-summary`는 단독 동기화에서 쓸 수 있습니다. 이미 전사한 마크다운은 [Notes Desk의 기존 보관함 가져오기](https://github.com/Wendy-Nam/hermes-notes-desk/blob/main/README.ko.md#plaud-연결-방법)를 따라 추가하세요.
+
+Plaud 없이 파일과 URL을 정리하려면 서버에 [Notes Desk 자료 요약실](https://github.com/Wendy-Nam/hermes-notes-desk/blob/main/README.ko.md#내-서버에-자료-요약실-열기)을 열어 사용하세요.
+
 ## 함정 & 해결 (실전 검증)
 
 1. **presigned URL 오염** — Plaud URL은 1,700자 이상(대부분 `X-Amz-Security-Token`)이라 손으로 옮기면 깨지기 쉽습니다(HTTP 400/403). 수동으로 받을 땐 `curl -sL -o out.mp3 "$(cat url.txt)"` 후 `head -c3 out.mp3`가 `ID3`인지 확인. `plaud_sync.py`는 다운로드한 내용이 `<?xml`/`<Error>` 같은 오류 응답이면 실패로 처리합니다.

@@ -17,12 +17,14 @@
   plaud_sync.py --mark-seen    전사 없이 현재 목록을 모두 처리 완료로 표시
   plaud_sync.py --retry-all    처리 기록을 무시하고 전체 재전사
   plaud_sync.py --no-summary   요약 단계 건너뛰기
+  plaud_sync.py --notes-desk   설치된 Notes Desk 파이프라인으로 처리
 """
 import argparse
 import hashlib
 import hmac
 import json
 import os
+import subprocess
 import sys
 import time
 import urllib.error
@@ -495,11 +497,49 @@ def parse_args(argv):
     ap.add_argument("--limit", type=int, help="이번 실행에서 처리할 최대 건수")
     ap.add_argument("--no-summary", action="store_true", help="LLM 요약 건너뛰기")
     ap.add_argument("--model", help=f"Groq 모델 (기본: $GROQ_MODEL 또는 {gt.DEFAULT_MODEL})")
-    return ap.parse_args(argv)
+    ap.add_argument("--notes-desk", action="store_true", help="설치된 Notes Desk 전사·정제·요약으로 처리")
+    args = ap.parse_args(argv)
+    if args.notes_desk and args.no_summary:
+        ap.error("--notes-desk에서는 --no-summary를 사용할 수 없습니다.")
+    if args.notes_desk and args.limit is not None and args.limit < 1:
+        ap.error("--notes-desk에서는 --limit에 1 이상의 숫자를 지정하세요.")
+    return args
+
+
+def run_notes_desk(args):
+    env = os.environ.copy()
+    root = _path("NOTES_DESK_DATA_DIR", "/opt/data")
+    app = os.path.abspath(_path("NOTES_DESK_APP_DIR", os.path.join(root, "apps", "notes-desk")))
+    script = os.path.join(app, "scripts", "plaud_sync.py")
+    if not os.path.isfile(script) or os.path.realpath(script) == os.path.realpath(__file__):
+        print("Notes Desk를 설치하고 NOTES_DESK_APP_DIR에 설치 디렉터리를 지정하세요.", file=sys.stderr)
+        return 2
+    if env.get("PLAUD_TOKEN_PATH") and not os.path.isfile(TOKEN_PATH):
+        print("PLAUD_TOKEN_PATH에 지정한 OAuth 토큰 파일을 찾을 수 없습니다.", file=sys.stderr)
+        return 2
+
+    env["NOTES_DESK_APP_DIR"] = app
+    env["PLAUD_TOKEN_PATH"] = os.path.abspath(TOKEN_PATH)
+    env["PLAUD_STATE_DIR"] = os.path.abspath(STATE_DIR)
+    env["NOTES_DESK_INBOX_DIR"] = os.path.abspath(_path("NOTES_DESK_INBOX_DIR", OUTPUT_DIR))
+    env["NOTES_DESK_AUDIO_DIR"] = os.path.abspath(_path("NOTES_DESK_AUDIO_DIR", AUDIO_DIR))
+    model = args.model or env.get("PLAUD_GROQ_MODEL") or env.get("GROQ_MODEL")
+    if model:
+        env["PLAUD_GROQ_MODEL"] = model
+    command = [sys.executable, script]
+    for enabled, flag in ((args.check, "--check"), (args.dry_run, "--dry-run"),
+                          (args.mark_seen, "--mark-seen"), (args.retry_all, "--retry-all")):
+        if enabled:
+            command.append(flag)
+    if args.limit is not None:
+        command.extend(("--limit", str(args.limit)))
+    return subprocess.run(command, env=env).returncode
 
 
 def main(argv=None):
     args = parse_args(argv)
+    if args.notes_desk:
+        return run_notes_desk(args)
     model = args.model or os.environ.get("GROQ_MODEL") or gt.DEFAULT_MODEL
 
     tok = ensure_token()

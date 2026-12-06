@@ -8,6 +8,7 @@ import sys
 import tempfile
 import unittest
 import urllib.error
+from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -181,6 +182,57 @@ class PlaudTests(unittest.TestCase):
         with mock.patch.object(ps, "INBOX_URL", ""), mock.patch("urllib.request.urlopen") as u:
             self.assertFalse(ps.post_inbox({"id": "x"}))
             u.assert_not_called()
+
+    def test_notes_desk_delegates_to_installed_pipeline(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            app = root / "app with spaces"
+            script = app / "scripts" / "plaud_sync.py"
+            script.parent.mkdir(parents=True)
+            token = root / "oauth.json"
+            token.touch()
+            capture = root / "child.json"
+            script.write_text(
+                "import json, os, sys\n"
+                "with open(os.environ['TEST_CAPTURE'], 'w') as result:\n"
+                "    json.dump({'args': sys.argv[1:], 'python': sys.executable, "
+                "'env': {k: os.environ.get(k) for k in os.environ['TEST_FIELDS'].split()}}, result)\n"
+                "raise SystemExit(7)\n",
+                encoding="utf-8",
+            )
+            env = {
+                "NOTES_DESK_APP_DIR": str(app), "NOTES_DESK_INBOX_DIR": str(root / "desk-inbox"),
+                "PLAUD_STATE_DIR": str(root / "state"), "PLAUD_TOKEN_PATH": str(token),
+                "PLAUD_OUTPUT_DIR": str(root / "previous-inbox"), "PLAUD_AUDIO_DIR": str(root / "audio"),
+                "TEST_CAPTURE": str(capture),
+            }
+            expected = {key: value for key, value in env.items() if key != "TEST_CAPTURE"} | {
+                "NOTES_DESK_AUDIO_DIR": env["PLAUD_AUDIO_DIR"], "PLAUD_GROQ_MODEL": "model-x",
+            }
+            env["TEST_FIELDS"] = " ".join(expected)
+            result = subprocess.run(
+                [sys.executable, ps.__file__, "--notes-desk", "--dry-run", "--retry-all", "--limit=2", "--model", "model-x"],
+                cwd=root, env=env, capture_output=True,
+            )
+            self.assertEqual(result.returncode, 7, result.stderr)
+            child = json.loads(capture.read_text(encoding="utf-8"))
+            self.assertEqual(child["python"], sys.executable)
+            self.assertEqual(child["args"], ["--dry-run", "--retry-all", "--limit", "2"])
+            self.assertEqual(child["env"], expected)
+
+    def test_notes_desk_requires_install_and_rejects_incompatible_flags(self):
+        with tempfile.TemporaryDirectory() as directory, \
+                mock.patch.dict(os.environ, {"NOTES_DESK_APP_DIR": directory}), \
+                mock.patch.object(ps.subprocess, "run") as child, \
+                mock.patch.object(ps, "ensure_token") as token, \
+                mock.patch("sys.stderr", new=io.StringIO()):
+            self.assertEqual(ps.main(["--notes-desk", "--check"]), 2)
+            for flags in (["--no-summary"], ["--limit", "0"]):
+                with self.assertRaises(SystemExit) as error:
+                    ps.main(["--notes-desk", *flags])
+                self.assertEqual(error.exception.code, 2)
+            token.assert_not_called()
+            child.assert_not_called()
 
 
 if __name__ == "__main__":
